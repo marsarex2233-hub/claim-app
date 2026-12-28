@@ -224,6 +224,13 @@ function itemStatus(it){
   if(it.stage<3) return {t:['발송함','접수 확인','심사 중'][it.stage],c:''};
   return {t:it.result,c:it.result==='지급완료'?'ok':it.result==='삭감지급'?'warn':'bad'};
 }
+/* 나눠 보내기: 보험사별 한 번에 받는 장수 한도 (시제품용 예시 값, 실제 연동 전 보험사별 확인 필요) */
+const faxLimit = ins => [10,15,20][allIns.indexOf(ins)%3];
+function splitPlan(ins,d){
+  const pages=1+Object.values(d.docs).reduce((n,l)=>n+l.length,0), limit=faxLimit(ins), parts=[];
+  for(let left=pages; left>0; left-=limit) parts.push(Math.min(limit,left));
+  return {pages,limit,parts};
+}
 const needsHelp = it => it.stage===3 && it.result!=='지급완료';
 const IC = {
   home:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>',
@@ -275,7 +282,7 @@ function vMore(){
       <p class="t2">이름·연락처·계좌번호·서명·서류 사진은 저장하지 않고 어디로도 보내지 않습니다. 화면을 닫으면 사라집니다. 청구 내역(병원, 날짜, 보험사, 상태)만 이 휴대폰 브라우저에 남습니다.</p>
       <button class="btn ghost small" data-act="wipe">내역 지우고 예시로 되돌리기</button></section>
     <section class="card"><h2 class="t1">시제품에서 예시로 보여 주는 것</h2>
-      <p class="t2">영수증 자동 인식 결과, 발송 처리, 심사 진행 상태, 손해사정사 상담 접수는 예시 자료입니다. 사진이 흐린지 살피는 기능은 실제로 동작합니다.</p></section>
+      <p class="t2">영수증 자동 인식 결과, 발송 처리, 보험사별 팩스 장수 한도와 나눠 보내기, 심사 진행 상태, 손해사정사 상담 접수는 예시 자료입니다. 사진이 흐린지 살피는 기능은 실제로 동작합니다.</p></section>
     <section class="card"><h2 class="t1">다음 단계</h2>
       <p class="t2">인터넷 팩스 연동으로 실제 발송, 서버와 개인정보 암호화, 개인정보 처리방침, 앱스토어·플레이스토어 등록. 보험사 목록과 접수 팩스번호는 실제 연동 전에 다시 확인해야 합니다.</p></section>`;
 }
@@ -361,14 +368,16 @@ function vStep5(){
     ${p.missing.length?`<div class="note warn"><b>빠진 필수 서류</b>${esc(p.missing.join(', '))}<br>이대로 보내면 보험사가 추가 서류를 요청할 수 있습니다. <button class="link" data-act="goto" data-arg="3">서류 추가하기</button></div>`:''}
     ${p.blurry.length?`<div class="note bad"><b>흐리거나 작은 사진</b>${esc(p.blurry.join(', '))} <button class="link" data-act="goto" data-arg="3">다시 찍기</button></div>`:''}
     ${!p.missing.length&&!p.blurry.length?'<div class="note"><b>서류 점검 통과</b>필수 서류가 모두 있고 사진도 또렷합니다.</div>':''}
-    ${d.insurers.map(ins=>`<section class="sec"><div class="row"><span class="grow t1">${esc(ins)}</span><span class="t2">접수 팩스번호: 연동 시 등록</span></div>${formHtml(ins)}</section>`).join('')}
+    ${d.insurers.map(ins=>{ const sp=splitPlan(ins,d); return `<section class="sec"><div class="row"><span class="grow t1">${esc(ins)}</span><span class="t2">접수 팩스번호: 연동 시 등록</span></div>
+      <div class="note ${sp.parts.length>1?'warn':''}"><b>${sp.parts.length>1?`${sp.parts.length}번에 나눠 보냅니다`:'한 번에 보냅니다'}</b>청구서와 서류 모두 ${sp.pages}장, 이 보험사는 한 번에 ${sp.limit}장까지 받습니다(예시 한도).${sp.parts.length>1?` ${sp.parts.map((n,i)=>`${i+1}번째 ${n}장`).join(', ')}. 묶음마다 첫 장에 청구인 이름과 “${sp.parts.length}건 중 몇 번째”인지 적어 보냅니다.`:''}</div>
+      ${formHtml(ins)}</section>`; }).join('')}
     <p class="t2">시제품이므로 실제로 보내지 않고 발송 과정을 견본으로 보여 줍니다.</p>`;
 }
 function vSending(){
   const s=S.sending;
-  return `<div class="stephead"><h2>청구서를 보내는 중</h2><p>보험사별로 차례로 보냅니다. (모의 발송)</p></div>
+  return `<div class="stephead"><h2>청구서를 보내는 중</h2><p>보험사별로 차례로 보냅니다. 장수가 많은 곳은 자동으로 나눠 보냅니다. (모의 발송)</p></div>
     <div class="prog"><i style="width:${Math.round(s.done/s.list.length*100)}%"></i></div>
-    <div class="list">${s.list.map((n,i)=>`<div class="card"><div class="row"><span class="grow t1">${esc(n)}</span>
+    <div class="list">${s.list.map((x,i)=>`<div class="card"><div class="row"><span class="grow"><span class="t1">${esc(x.ins)}</span>${x.parts>1?`<br><span class="t2">${x.parts}건 중 ${x.part}번째 · ${x.n}장</span>`:`<br><span class="t2">${x.n}장</span>`}</span>
       <span class="pill ${i<s.done?'ok':''}">${i<s.done?'보냄':i===s.done?'보내는 중':'대기'}</span></div></div>`).join('')}</div>`;
 }
 function vDone(){
@@ -384,6 +393,7 @@ function vDetail(){
       ${c.amount?`<dt>청구 금액</dt><dd class="num">${won(c.amount)}</dd>`:''}<dt>접수일</dt><dd>${esc(dstr(c.created))}</dd></dl></section>
     ${c.items.map((it,i)=>{ const st=itemStatus(it); return `<section class="card">
       <div class="row"><span class="grow t1">${esc(it.ins)}</span><span class="pill ${st.c}">${esc(st.t)}</span></div>
+      ${it.pages?`<span class="t2">서류 ${it.pages}장${it.parts>1?` · ${it.parts}번에 나눠 발송`:' · 한 번에 발송'}</span>`:''}
       <div class="tl">${STAGES.map((s,k)=>`<div class="${k<=it.stage?'on':''}">${s}</div>`).join('')}</div>
       ${it.stage===3?`<dl class="kv"><dt>지급 금액</dt><dd class="num">${won(it.paid)}</dd></dl>`:''}
       ${needsHelp(it)?`<div class="note ${st.c}"><b>${it.result==='부지급'?'보험금을 받지 못했습니다':'청구한 금액보다 적게 받았습니다'}</b>${esc(it.reason)}</div>
@@ -516,11 +526,12 @@ function validate(){
   return '';
 }
 function startSend(){
-  const d=S.draft; S.sending={list:[...d.insurers],done:0}; S.view='sending'; render();
+  const d=S.draft, plans=Object.fromEntries(d.insurers.map(ins=>[ins,splitPlan(ins,d)]));
+  S.sending={list:d.insurers.flatMap(ins=>plans[ins].parts.map((n,i,a)=>({ins,n,part:i+1,parts:a.length}))),done:0}; S.view='sending'; render();
   const tick=()=>{ S.sending.done++; render();
-    if(S.sending.done<S.sending.list.length) setTimeout(tick,700);
+    if(S.sending.done<S.sending.list.length) setTimeout(tick,600);
     else setTimeout(()=>{
-      const c={id:'c'+Date.now(),created:today(),date:d.date,hospital:d.hospital.trim(),diag:d.diag.trim(),types:[...d.types],amount:Number(String(d.amount).replace(/\D/g,''))||0,items:d.insurers.map(ins=>({ins,stage:0}))};
+      const c={id:'c'+Date.now(),created:today(),date:d.date,hospital:d.hospital.trim(),diag:d.diag.trim(),types:[...d.types],amount:Number(String(d.amount).replace(/\D/g,''))||0,items:d.insurers.map(ins=>({ins,stage:0,pages:plans[ins].pages,parts:plans[ins].parts.length}))};
       S.claims.unshift(c); saveClaims(); S.detailId=c.id; S.draft=newDraft(); S.step=1; S.sending=null; S.view='done'; render();
     },600);
   };
