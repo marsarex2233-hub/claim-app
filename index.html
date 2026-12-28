@@ -158,7 +158,6 @@ const INSURERS = {
 };
 const TYPES = ['실손의료비','진단비','수술비','입원일당','골절·상해','후유장해'];
 const DOCS = {
-  id:{name:'신분증 사본',hint:'주민등록증이나 운전면허증 앞면'},
   receipt:{name:'진료비 영수증',hint:'병원 수납 창구에서 받는 계산서·영수증'},
   detail:{name:'진료비 세부내역서',hint:'비급여 항목이 적힌 내역서'},
   rx:{name:'처방전 (질병분류기호 포함)',hint:'통원 치료일 때 진단서 대신 낼 수 있어요'},
@@ -206,7 +205,7 @@ const dstr = s => s ? s.replace(/^(\d+)-(\d+)-(\d+)$/,(m,y,mo,d)=>`${y}. ${+mo}.
 const mask = s => { s=String(s||''); return s.length<=4 ? s : '*'.repeat(s.length-4)+s.slice(-4); };
 const allIns = Object.values(INSURERS).flat();
 function docList(types){
-  const req=new Set(['id']), opt=new Set();
+  const req=new Set(), opt=new Set();
   types.forEach(t=>{ NEED[t][0].forEach(d=>req.add(d)); NEED[t][1].forEach(d=>opt.add(d)); });
   req.forEach(d=>opt.delete(d));
   return [...req].map(id=>({id,req:true,...DOCS[id]})).concat([...opt].map(id=>({id,req:false,...DOCS[id]})));
@@ -571,7 +570,7 @@ const ACT = {
   adddoc(a){ S.pendingDoc=a; S.pendingOcr=false; $file.click(); return 'none'; },
   retake(){ const s=S.sheet; S.draft.docs[s.id].splice(s.idx,1); S.sheet=null; S.pendingDoc=s.id; S.pendingOcr=false; render(true); $file.click(); return 'none'; },
   sample(a){ addDoc(a,{url:sampleDoc(DOCS[a].name,false),blur:false,low:false}); return 'keep'; },
-  blursample(){ const id=docList(S.draft.types).find(x=>x.req&&x.id!=='id')?.id||'id';
+  blursample(){ const id=docList(S.draft.types)[0].id;
     addDoc(id,{url:sampleDoc(DOCS[id].name,true),blur:true,low:false}); S.sheet={kind:'blur',blur:true,id,idx:S.draft.docs[id].length-1}; return 'keep'; },
   rmdoc(a){ const [id,i]=a.split(':'); S.draft.docs[id].splice(+i,1); return 'keep'; },
   clearsign(){ S.draft.sign=''; return 'keep'; },
