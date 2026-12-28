@@ -147,7 +147,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--brand);outline:none}
 </head>
 <body>
 <div id="app"></div>
-<input type="file" id="file" accept="image/*" hidden>
+<input type="file" id="file" accept="image/*" multiple hidden>
 <script>
 'use strict';
 /* ---------- 기본 자료 ---------- */
@@ -313,7 +313,9 @@ function vStep2(){
 }
 function vStep3(){
   const d=S.draft, p=docProblems(d);
+  const total=Object.values(d.docs).reduce((n,l)=>n+l.length,0);
   return stepHead(3,'서류를 찍어 주세요','고른 청구 종류에 필요한 서류만 모았습니다. 한 번 찍으면 모든 보험사에 함께 보냅니다.')+`
+    <div class="note"><b>사진은 장수 제한 없이 넣을 수 있습니다</b>여러 장을 한꺼번에 골라도 됩니다. 지금까지 ${total}장 넣었습니다.</div>
     ${p.blurry.length?`<div class="note bad"><b>다시 찍어야 할 사진이 있습니다</b>${esc(p.blurry.join(', '))} 사진이 흐리거나 너무 작습니다. 글자가 안 보이면 보험사가 서류를 다시 요청합니다.</div>`:''}
     ${docList(d.types).map(x=>{ const files=d.docs[x.id]||[]; return `<section class="card doc">
       <div class="row"><span class="grow"><span class="t1">${esc(x.name)}</span><br><span class="t2">${esc(x.hint)}</span></span>
@@ -582,12 +584,18 @@ $app.addEventListener('input',e=>{
   if(t.dataset.c) S.consult[t.dataset.c]= t.type==='checkbox'?t.checked:t.value;
 });
 $file.addEventListener('change',async()=>{
-  const f=$file.files[0]; $file.value=''; if(!f||!S.pendingDoc) return;
-  const url=URL.createObjectURL(f), a=await analyze(url), id=S.pendingDoc;
-  if(a.bad){ S.sheet={kind:'msg',title:'사진을 열 수 없습니다',text:'사진 파일(JPG, PNG)을 골라 주세요.'}; return render(true); }
-  addDoc(id,{url,blur:a.blur,low:a.low});
-  if(S.pendingOcr) S.sheet={kind:'ocr',hospital:'푸른숲정형외과의원',date:today(),amount:128400,warn:a.blur||a.low};
-  else if(a.blur||a.low) S.sheet={kind:'blur',blur:a.blur,id,idx:S.draft.docs[id].length-1};
+  const files=[...$file.files]; $file.value=''; if(!files.length||!S.pendingDoc) return;
+  const id=S.pendingDoc; let bad=0, warnIdx=-1, warnBlur=false, anyWarn=false;
+  for(const f of files){ // 장수 제한 없이 고른 사진을 모두 넣는다
+    const url=URL.createObjectURL(f), a=await analyze(url);
+    if(a.bad){ bad++; continue; }
+    addDoc(id,{url,blur:a.blur,low:a.low});
+    if(a.blur||a.low){ anyWarn=true; warnIdx=S.draft.docs[id].length-1; warnBlur=a.blur; }
+  }
+  const added=files.length-bad;
+  if(!added) S.sheet={kind:'msg',title:'사진을 열 수 없습니다',text:'사진 파일(JPG, PNG)을 골라 주세요.'};
+  else if(S.pendingOcr) S.sheet={kind:'ocr',hospital:'푸른숲정형외과의원',date:today(),amount:128400,warn:anyWarn};
+  else if(warnIdx>=0) S.sheet={kind:'blur',blur:warnBlur,id,idx:warnIdx};
   S.pendingDoc=null; render(true);
 });
 
