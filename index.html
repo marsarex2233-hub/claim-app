@@ -326,9 +326,7 @@ function vStep2(){
     <label class="f">병원 이름<input type="text" id="f-hospital" data-f="hospital" value="${esc(d.hospital)}" placeholder="예: 푸른숲정형외과의원"></label>
     <label class="f">진단명 또는 다친 내용<input type="text" id="f-diag" data-f="diag" value="${esc(d.diag)}" placeholder="예: 발목 염좌, 급성 위염"></label>
     <div class="sec"><span class="sech">치료 형태</span>
-      <div class="chips">${['통원','입원','수술'].map(t=>`<button class="chip" data-act="visit" data-arg="${t}" aria-pressed="${d.visit===t}">${t}</button>`).join('')}</div></div>
-    <label class="f">병원에 낸 금액 <small>모르면 비워 두세요</small><input type="text" id="f-amount" data-f="amount" inputmode="numeric" value="${esc(d.amount)}" placeholder="예: 128400"></label>
-    <label class="f">보험사에 전할 말 <small>선택</small><textarea id="f-memo" data-f="memo" placeholder="사고 경위나 참고할 내용">${esc(d.memo)}</textarea></label>`;
+      <div class="chips">${['통원','입원','수술'].map(t=>`<button class="chip" data-act="visit" data-arg="${t}" aria-pressed="${d.visit===t}">${t}</button>`).join('')}</div></div>`;
 }
 function vStep3(){
   const d=S.draft, p=docProblems(d);
@@ -391,10 +389,8 @@ function formHtml(ins){
     <dt>사고·진료일</dt><dd>${esc(dstr(d.date))} (${esc(d.visit)})</dd>
     <dt>병원</dt><dd>${esc(d.hospital)}</dd>
     <dt>진단·내용</dt><dd>${esc(d.diag||'서류 참조')}</dd>
-    ${d.amount?`<dt>진료비</dt><dd>${won(d.amount)}</dd>`:''}
     <dt>받을 계좌</dt><dd>${esc(d.bank)} ${esc(mask(d.account))} (예금주 ${esc(d.holder.trim()||cl.name)})</dd>
     <dt>붙임 서류</dt><dd>${esc(docList(d.types).filter(x=>(d.docs[x.id]||[]).length).map(x=>`${x.name} ${d.docs[x.id].length}장`).join(', ')||'없음')}</dd>
-    ${d.memo?`<dt>전할 말</dt><dd>${esc(d.memo)}</dd>`:''}
   </dl>${d.sign?`<img src="${d.sign}" alt="서명">`:''}</div>`;
 }
 function vStep5(){
@@ -405,8 +401,7 @@ function vStep5(){
     ${!p.missing.length&&!p.blurry.length?'<div class="note"><b>서류 점검 통과</b>필수 서류가 모두 있고 사진도 또렷합니다.</div>':''}
     ${d.insurers.map(ins=>{ const sp=splitPlan(ins,d), am=amtCheck(ins,d); return `<section class="sec"><div class="row"><span class="grow t1">${esc(ins)}</span><span class="t2">접수 팩스번호: 연동 시 등록</span></div>
       <div class="note ${sp.parts.length>1?'warn':''}"><b>${sp.parts.length>1?`${sp.parts.length}번에 나눠 보냅니다`:'한 번에 보냅니다'}</b>청구서와 서류 모두 ${sp.pages}장, 이 보험사는 한 번에 ${sp.limit}장까지 받습니다(예시 한도).${sp.parts.length>1?` ${sp.parts.map((n,i)=>`${i+1}번째 ${n}장`).join(', ')}. 묶음마다 첫 장에 청구인 이름과 “${sp.parts.length}건 중 몇 번째”인지 적어 보냅니다.`:''}</div>
-      ${am.over?`<div class="note bad"><b>팩스 접수 금액 한도를 넘습니다</b>넣은 금액 ${won(am.amt)}이 이 보험사의 팩스 접수 한도 ${won(am.max)}을 넘습니다. 이 보험사는 홈페이지·앱이나 우편, 방문으로 따로 접수해야 할 수 있습니다. (한도는 보험사 확인 전 참고 값)</div>`
-        :am.known?`<span class="t2">팩스 접수 금액 한도: ${am.exempt?'실손의료비는 제한 없음':won(am.max)+' 이하'} (보험사 확인 전 참고 값)</span>`
+      ${am.known?`<span class="t2">팩스 접수 금액 한도: ${am.exempt?'실손의료비는 제한 없음':won(am.max)+' 이하'} (보험사 확인 전 참고 값)</span>`
         :`<span class="t2">팩스 접수 금액 한도: 아직 확인 전</span>`}
       ${formHtml(ins)}</section>`; }).join('')}
     <p class="t2">시제품이므로 실제로 보내지 않고 발송 과정을 견본으로 보여 줍니다.</p>`;
@@ -462,10 +457,6 @@ function sheetHtml(){
     <div class="acts"><button class="btn ghost" data-act="skipwarn">그대로 진행</button><button class="btn" data-act="closesheet">서류 보완하기</button></div>`;
   if(s.kind==='blur') body=`<h2>사진이 ${s.blur?'흐립니다':'너무 작습니다'}</h2><p class="t2">글자가 또렷하게 보이도록 밝은 곳에서 서류 전체가 화면에 들어오게 다시 찍어 주세요.</p>
     <div class="acts"><button class="btn ghost" data-act="closesheet">그대로 쓰기</button><button class="btn" data-act="retake">다시 찍기</button></div>`;
-  if(s.kind==='amtwarn') body=`<h2>팩스로 접수하기 어려운 보험사가 있습니다</h2>
-    <div class="note bad"><b>금액 한도를 넘는 보험사</b>${esc(s.over.join(', '))}</div>
-    <p class="t2">넣은 금액이 이 보험사의 팩스 접수 한도를 넘습니다. 그대로 보내면 접수되지 않을 수 있으니, 이 보험사는 홈페이지·앱이나 우편으로 접수하는 것이 안전합니다.</p>
-    <div class="acts"><button class="btn ghost" data-act="sendanyway">그대로 보내기</button><button class="btn" data-act="goto" data-arg="1">보험사 다시 고르기</button></div>`;
   if(s.kind==='msg') body=`<h2>${esc(s.title)}</h2><p class="t2">${esc(s.text)}</p><div class="acts"><button class="btn" data-act="closesheet">확인</button></div>`;
   if(s.kind==='quit') body=`<h2>청구 작성을 그만둘까요?</h2><p class="t2">지금까지 적은 내용과 사진이 사라집니다.</p>
     <div class="acts"><button class="btn ghost" data-act="quit">그만두기</button><button class="btn" data-act="closesheet">계속 작성</button></div>`;
@@ -611,12 +602,11 @@ const ACT = {
   clearsign(){ S.draft.sign=''; return 'keep'; },
   closesheet(){ S.sheet=null; return 'keep'; },
   bg(a,e){ if(e.target.classList.contains('sheetbg')) S.sheet=null; else return 'none'; return 'keep'; },
-  sendanyway(){ S.sheet=null; startSend(); return 'none'; },
   skipwarn(){ S.sheet=null; S.step=4; },
   next(){
     S.err=validate(); if(S.err) return;
     if(S.step===3){ const p=docProblems(S.draft); if(p.missing.length||p.blurry.length){ S.sheet={kind:'docwarn',...p}; return 'keep'; } }
-    if(S.step===5){ const over=S.draft.insurers.filter(i=>amtCheck(i,S.draft).over); if(over.length){ S.sheet={kind:'amtwarn',over}; return 'keep'; } startSend(); return 'none'; }
+    if(S.step===5){ startSend(); return 'none'; }
     S.step++;
   },
   detail(a){ S.detailId=a; S.view='detail'; },
