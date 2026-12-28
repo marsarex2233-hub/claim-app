@@ -1,4 +1,0 @@
-이 폴더의 파일은 글자 인식 공개 소프트웨어 Tesseract.js (Apache License 2.0) 와
-Tesseract 한국어 학습 자료 (Apache License 2.0) 입니다.
-https://github.com/naptha/tesseract.js
-https://github.com/tesseract-ocr/tessdata_best

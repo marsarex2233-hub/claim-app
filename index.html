@@ -150,7 +150,6 @@ input:focus,select:focus,textarea:focus{border-color:var(--brand);outline:none}
 <body>
 <div id="app"></div>
 <input type="file" id="file" accept="image/*" multiple hidden>
-<script src="ocr/tesseract.min.js"></script>
 <script>
 'use strict';
 /* ---------- 기본 자료 ---------- */
@@ -296,7 +295,7 @@ function vMore(){
       <p class="t2">이름·주민등록번호·연락처·계좌번호·서명·서류 사진은 저장하지 않고 어디로도 보내지 않습니다. 화면을 닫으면 사라집니다. 청구 내역(병원, 날짜, 보험사, 상태)만 이 휴대폰 브라우저에 남습니다.</p>
       <button class="btn ghost small" data-act="wipe">내역 지우고 예시로 되돌리기</button></section>
     <section class="card"><h2 class="t1">시제품에서 예시로 보여 주는 것</h2>
-      <p class="t2">발송 처리, 사람·계좌 저장, 보험사별 팩스 장수 한도와 나눠 보내기, 심사 진행 상태, 손해사정사 상담 접수는 예시 자료입니다. 사진에서 병원·진료일·금액을 읽는 기능과 사진이 흐린지 살피는 기능은 실제로 동작합니다. 글자 읽기는 틀릴 수 있어 확인 화면을 거칩니다. 팩스 접수 금액 한도는 인터넷에서 찾은 참고 값이며 보험사 확인이 필요합니다.</p></section>
+      <p class="t2">발송 처리, 사람·계좌 저장, 보험사별 팩스 장수 한도와 나눠 보내기, 심사 진행 상태, 손해사정사 상담 접수는 예시 자료입니다. 사진이 흐린지 살피는 기능은 실제로 동작합니다. 팩스 접수 금액 한도는 인터넷에서 찾은 참고 값이며 보험사 확인이 필요합니다.</p></section>
     <section class="card"><h2 class="t1">다음 단계</h2>
       <p class="t2">인터넷 팩스 연동으로 실제 발송, 서버와 개인정보 암호화, 개인정보 처리방침, 앱스토어·플레이스토어 등록. 보험사 목록과 접수 팩스번호는 실제 연동 전에 다시 확인해야 합니다.</p></section>`;
 }
@@ -320,8 +319,7 @@ function vStep1(){
 }
 function vStep2(){
   const d=S.draft;
-  return stepHead(2,'무슨 일로 청구하나요?','영수증이나 진단서 사진을 올리면 병원 이름과 진료일을 읽어서 대신 적어 드립니다.')+`
-    <button class="btn accent small" style="flex:none" data-act="scan">서류 사진으로 자동 채우기</button>
+  return stepHead(2,'무슨 일로 청구하나요?','진료받은 날짜와 병원, 청구 종류를 알려 주세요.')+`
     <div class="sec"><span class="sech">청구 종류 (여러 개 선택 가능)</span>
       <div class="chips">${TYPES.map(t=>`<button class="chip" data-act="type" data-arg="${t}" aria-pressed="${d.types.includes(t)}">${t}</button>`).join('')}</div></div>
     <label class="f">사고일 또는 진료일<input type="date" id="f-date" data-f="date" value="${esc(d.date)}" max="${today()}"></label>
@@ -457,12 +455,6 @@ function consultCtx(){ const c=S.claims.find(x=>x.id===S.detailId); return {c,it
 function sheetHtml(){
   const s=S.sheet; if(!s) return '';
   let body='';
-  if(s.kind==='reading') body=`<h2>사진의 글자를 읽는 중입니다</h2><p class="t2">사진은 밖으로 보내지 않고 이 휴대폰 안에서 읽습니다. 처음 한 번은 준비에 시간이 조금 걸립니다.</p><div class="prog"><i style="width:60%"></i></div>`;
-  if(s.kind==='ocr'){ const none='<span class="t2">읽지 못함</span>', got=s.hospital||s.date||s.amount;
-    body=`<h2>사진에서 읽은 내용</h2><p class="t2">${got?'틀리게 읽었을 수 있으니 확인해 주세요. 읽지 못한 칸은 직접 넣으시면 됩니다.':'병원 이름과 진료일을 찾지 못했습니다. 글자가 또렷하게 보이도록 다시 찍거나 직접 넣어 주세요.'}</p>
-    <dl class="kv"><dt>병원</dt><dd>${s.hospital?esc(s.hospital):none}</dd><dt>진료일</dt><dd>${s.date?esc(dstr(s.date)):none}</dd><dt>낸 금액</dt><dd class="num">${s.amount?won(s.amount):none}</dd></dl>
-    ${s.warn?`<div class="note bad"><b>사진이 흐립니다</b>읽은 내용이 틀릴 수 있습니다.</div>`:''}
-    <div class="acts"><button class="btn ghost" data-act="closesheet">직접 입력</button>${got?'<button class="btn" data-act="applyocr">이 내용으로 채우기</button>':''}</div>`; }
   if(s.kind==='docwarn') body=`<h2>서류를 한 번 더 확인해 주세요</h2>
     ${s.missing.length?`<div class="note warn"><b>빠진 필수 서류</b>${esc(s.missing.join(', '))}</div>`:''}
     ${s.blurry.length?`<div class="note bad"><b>흐리거나 작은 사진</b>${esc(s.blurry.join(', '))}</div>`:''}
@@ -534,48 +526,6 @@ function analyze(url){
     im.onerror=()=>res({blur:false,low:false,bad:true});
     im.src=url;
   });
-}
-/* ---------- 사진 글자 읽기 (기기 안에서 동작, 사진을 밖으로 보내지 않음) ---------- */
-let ocrWorker=null;
-async function readText(url){
-  if(!ocrWorker){
-    const base=new URL('ocr/',document.baseURI).href;
-    ocrWorker=await Tesseract.createWorker('kor',1,{workerPath:base+'worker.min.js',corePath:base,langPath:base,workerBlobURL:false,gzip:true});
-  }
-  const im=await new Promise((ok,no)=>{ const i=new Image(); i.onload=()=>ok(i); i.onerror=no; i.src=url; });
-  // 긴 쪽을 2400픽셀로 맞춘다. 작은 사진은 키워야 숫자를 덜 틀린다.
-  const k=2400/Math.max(im.naturalWidth,im.naturalHeight);
-  const cv=document.createElement('canvas'); cv.width=Math.round(im.naturalWidth*k); cv.height=Math.round(im.naturalHeight*k);
-  const cx=cv.getContext('2d'); cx.imageSmoothingQuality='high'; cx.drawImage(im,0,0,cv.width,cv.height);
-  // 두 번 읽는다: 줄글 방식(병원 이름에 강함)과 흩어진 글자 방식(표 안의 날짜·금액에 강함)
-  const texts=[];
-  for(const psm of ['4','11']){ await ocrWorker.setParameters({tessedit_pageseg_mode:psm}); texts.push((await ocrWorker.recognize(cv)).data.text||''); }
-  return texts;
-}
-function parseBoth([lineText,sparseText]){
-  const a=parseDoc(lineText), b=parseDoc(sparseText);
-  return {hospital:a.hospital||b.hospital, date:b.date||a.date, amount:b.amount||a.amount};
-}
-function parseDoc(text){
-  const lines=text.split('\n').map(l=>l.trim()).filter(Boolean), tight=lines.map(l=>l.replace(/\s+/g,''));
-  const out={hospital:null,date:null,amount:null};
-  // 진료일: '진료' 글자가 있는 줄의 날짜를 먼저, 없으면 처음 나오는 날짜
-  const dre=/(20\d\d)[.\-\/년]\s?(\d{1,2})[.\-\/월]\s?(\d{1,2})/;
-  const pick=l=>{ const m=l.match(dre); if(!m) return null; const mo=+m[2], d=+m[3]; if(mo<1||mo>12||d<1||d>31) return null;
-    const v=`${m[1]}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`; return v<=today()?v:null; };
-  out.date = lines.filter(l=>/진료|입원|통원|수술|내원/.test(l.replace(/\s/g,''))).map(pick).find(Boolean) || lines.map(pick).find(Boolean) || null;
-  // 병원: 병원·의원 등으로 끝나는 이름
-  const hre=/[가-힣A-Za-z0-9]{2,20}?(?:대학교병원|대학병원|한방병원|요양병원|한의원|치과의원|치과병원|의료원|병원|의원|치과|클리닉)/;
-  const bad=/^(?:본|이|해당|타|귀|요양|의료|상급종합|종합)?(?:병원|의원)$/;
-  for(const l of tight){ const src=l.replace(/^.*?(?:요양기관명칭|요양기관명|의료기관명|병원명|상호|명칭)[:：]?/,''); const m=src.match(hre); if(m&&!bad.test(m[0])){ out.hospital=m[0]; break; } }
-  // 금액: 환자가 낸 금액으로 보이는 줄의 숫자
-  const keys=['납부한금액','납부할금액','수납금액','환자부담총액','본인부담금합계','진료비총액','합계'];
-  const numsOf=t=>(t.match(/\d{1,3}(?:,\d{3})+|\d{3,}/g)||[]).map(n=>+n.replace(/,/g,'')).filter(n=>n>=100&&n<1e9);
-  for(const k of keys){ const i=tight.findIndex(x=>x.includes(k)); if(i<0) continue;
-    let nums=numsOf(tight[i].slice(tight[i].indexOf(k)));
-    if(!nums.length && tight[i+1] && /^[\d,원₩]+$/.test(tight[i+1])) nums=numsOf(tight[i+1]); // 표에서는 금액이 다음 줄에 온다
-    if(nums.length){ out.amount=nums[nums.length-1]; break; } }
-  return out;
 }
 function sampleDoc(title,blurry){
   const cv=document.createElement('canvas'); cv.width=600; cv.height=780;
@@ -652,15 +602,13 @@ const ACT = {
     d[k+'Name']=p.name; d[k+'R1']=p.r1; d[k+'R2']=p.r2; d[k+'Phone']=p.phone;
     if(p.bank && (d.who==='self'||k==='c')){ d.bank=p.bank; d.account=p.account; d.holder=''; }
     return 'keep'; },
-  scan(){ S.pendingDoc='receipt'; S.pendingOcr=true; $file.click(); return 'none'; },
-  adddoc(a){ S.pendingDoc=a; S.pendingOcr=false; $file.click(); return 'none'; },
-  retake(){ const s=S.sheet; S.draft.docs[s.id].splice(s.idx,1); S.sheet=null; S.pendingDoc=s.id; S.pendingOcr=false; render(true); $file.click(); return 'none'; },
+  adddoc(a){ S.pendingDoc=a; $file.click(); return 'none'; },
+  retake(){ const s=S.sheet; S.draft.docs[s.id].splice(s.idx,1); S.sheet=null; S.pendingDoc=s.id; render(true); $file.click(); return 'none'; },
   sample(a){ addDoc(a,{url:sampleDoc(DOCS[a].name,false),blur:false,low:false}); return 'keep'; },
   blursample(){ const id=docList(S.draft.types)[0].id;
     addDoc(id,{url:sampleDoc(DOCS[id].name,true),blur:true,low:false}); S.sheet={kind:'blur',blur:true,id,idx:S.draft.docs[id].length-1}; return 'keep'; },
   rmdoc(a){ const [id,i]=a.split(':'); S.draft.docs[id].splice(+i,1); return 'keep'; },
   clearsign(){ S.draft.sign=''; return 'keep'; },
-  applyocr(){ const s=S.sheet, d=S.draft; if(s.hospital) d.hospital=s.hospital; if(s.date) d.date=s.date; if(s.amount) d.amount=String(s.amount); S.sheet=null; return 'keep'; },
   closesheet(){ S.sheet=null; return 'keep'; },
   bg(a,e){ if(e.target.classList.contains('sheetbg')) S.sheet=null; else return 'none'; return 'keep'; },
   sendanyway(){ S.sheet=null; startSend(); return 'none'; },
@@ -706,13 +654,6 @@ $file.addEventListener('change',async()=>{
   }
   const added=files.length-bad;
   if(!added) S.sheet={kind:'msg',title:'사진을 열 수 없습니다',text:'사진 파일(JPG, PNG)을 골라 주세요.'};
-  else if(S.pendingOcr){
-    S.pendingDoc=null; S.sheet={kind:'reading'}; render(true);
-    const url=S.draft.docs[id][S.draft.docs[id].length-added].url;
-    try{ S.sheet={kind:'ocr',...parseBoth(await readText(url)),warn:anyWarn}; }
-    catch(e){ S.sheet={kind:'msg',title:'글자를 읽지 못했습니다',text:'병원 이름과 진료일을 직접 넣어 주세요. 사진은 서류에 첨부해 두었습니다.'}; }
-    return render(true);
-  }
   else if(warnIdx>=0) S.sheet={kind:'blur',blur:warnBlur,id,idx:warnIdx};
   S.pendingDoc=null; render(true);
 });
