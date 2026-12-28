@@ -115,6 +115,10 @@ input:focus,select:focus,textarea:focus{border-color:var(--brand);outline:none}
 .thumb.w{border-color:var(--bad)}
 .thumb button{position:absolute;top:2px;right:2px;width:24px;height:24px;border-radius:50%;background:rgba(0,0,0,.65);color:#fff;font-size:14px;line-height:24px;text-align:center}
 .thumb em{position:absolute;left:0;right:0;bottom:0;background:var(--bad);color:#fff;font-size:11px;font-style:normal;font-weight:700;text-align:center}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.grid .thumb{width:auto;height:auto;aspect-ratio:3/4}
+.addtile{aspect-ratio:3/4;border:2px dashed var(--brand);border-radius:8px;background:var(--surface);color:var(--brand);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-weight:700;font-size:14px;text-align:center;padding:6px}
+.addtile svg{width:30px;height:30px}
 .sign{width:100%;height:160px;border:1.5px dashed var(--muted);border-radius:12px;background:#fff;touch-action:none;display:block}
 .check{display:flex;gap:10px;align-items:flex-start;font-size:15px}
 .check input{width:22px;height:22px;flex:none;margin-top:1px;accent-color:var(--brand)}
@@ -216,14 +220,10 @@ function docList(types){
   if(S.draft.who==='family') opt.add('fam');
   return [...req].map(id=>({id,req:true,...DOCS[id]})).concat([...opt].map(id=>({id,req:false,...DOCS[id]})));
 }
-function docProblems(d){
-  const missing=[], blurry=[];
-  docList(d.types).forEach(x=>{
-    const files=d.docs[x.id]||[];
-    if(x.req && !files.length) missing.push(x.name);
-    if(files.some(f=>f.blur||f.low)) blurry.push(x.name);
-  });
-  return {missing,blurry};
+const photos = d => d.docs.all || [];
+function docProblems(d){ // 사진을 한곳에 모아 올리므로 종류별 누락은 따지지 않고, 사진이 없거나 흐린 것만 알린다
+  const bad=photos(d).filter(f=>f.blur||f.low).length;
+  return {missing:photos(d).length?[]:['서류 사진이 한 장도 없습니다'], blurry:bad?[`${bad}장`]:[]};
 }
 function itemStatus(it){
   if(it.stage<3) return {t:['발송함','접수 확인','심사 중'][it.stage],c:''};
@@ -250,6 +250,7 @@ const IC = {
   list:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="5" y="3.5" width="14" height="17" rx="2"/><path d="M9 9h6M9 13h6M9 17h3"/></svg>',
   more:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8h.01"/></svg>',
   back:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
+  cam:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
   ok:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/></svg>'
 };
 
@@ -329,20 +330,15 @@ function vStep2(){
       <div class="chips">${['통원','입원','수술'].map(t=>`<button class="chip" data-act="visit" data-arg="${t}" aria-pressed="${d.visit===t}">${t}</button>`).join('')}</div></div>`;
 }
 function vStep3(){
-  const d=S.draft, p=docProblems(d);
-  const total=Object.values(d.docs).reduce((n,l)=>n+l.length,0);
-  return stepHead(3,'서류를 찍어 주세요','고른 청구 종류에 필요한 서류만 모았습니다. 한 번 찍으면 모든 보험사에 함께 보냅니다.')+`
-    <div class="note"><b>사진은 장수 제한 없이 넣을 수 있습니다</b>여러 장을 한꺼번에 골라도 됩니다. 지금까지 ${total}장 넣었습니다.</div>
-    ${p.blurry.length?`<div class="note bad"><b>다시 찍어야 할 사진이 있습니다</b>${esc(p.blurry.join(', '))} 사진이 흐리거나 너무 작습니다. 글자가 안 보이면 보험사가 서류를 다시 요청합니다.</div>`:''}
-    ${docList(d.types).map(x=>{ const files=d.docs[x.id]||[]; return `<section class="card doc">
-      <div class="row"><span class="grow"><span class="t1">${esc(x.name)}</span><br><span class="t2">${esc(x.hint)}</span></span>
-        <span class="pill ${files.length?'ok':x.req?'warn':'ex'}">${files.length?files.length+'장':x.req?'필수':'선택'}</span></div>
-      ${files.length?`<div class="thumbs">${files.map((f,i)=>`<div class="thumb ${f.blur||f.low?'w':''}"><img src="${f.url}" alt="${esc(x.name)} ${i+1}번째 사진">
-        <button data-act="rmdoc" data-arg="${x.id}:${i}" aria-label="사진 지우기">×</button>${f.blur?'<em>흐림</em>':f.low?'<em>작음</em>':''}</div>`).join('')}</div>`:''}
-      <div class="row"><button class="btn small" data-act="adddoc" data-arg="${x.id}">사진 찍기·고르기</button>
-        <button class="btn ghost small" data-act="sample" data-arg="${x.id}">예시 넣기</button></div>
-    </section>`; }).join('')}
-    <button class="link" style="align-self:flex-start" data-act="blursample">흐린 사진 예시를 넣어 경고 화면 보기</button>`;
+  const d=S.draft, files=photos(d), bad=files.filter(f=>f.blur||f.low).length, need=docList(d.types);
+  return stepHead(3,'서류 사진을 올려 주세요','종류를 나누지 않고 한꺼번에 올리면 됩니다. 한 번 올리면 고른 보험사 전부에 함께 보냅니다.')+`
+    ${bad?`<div class="note bad"><b>다시 찍어야 할 사진이 ${bad}장 있습니다</b>빨간 테두리 사진이 흐리거나 너무 작습니다. 글자가 안 보이면 보험사가 서류를 다시 요청합니다.</div>`:''}
+    <div class="grid">${files.map((f,i)=>`<div class="thumb ${f.blur||f.low?'w':''}"><img src="${f.url}" alt="${i+1}번째 서류 사진">
+        <button data-act="rmdoc" data-arg="${i}" aria-label="${i+1}번째 사진 지우기">×</button>${f.blur?'<em>흐림</em>':f.low?'<em>작음</em>':''}</div>`).join('')}
+      <button class="addtile" data-act="adddoc">${IC.cam}<span>사진 찍기·고르기</span></button></div>
+    <p class="t2">${files.length?`${files.length}장 올렸습니다. `:''}장수 제한이 없고, 여러 장을 한꺼번에 골라도 됩니다.</p>
+    <div class="note"><b>이 청구에 보통 필요한 서류</b>${esc(need.map(x=>x.name+(x.req?'':' (있으면)')).join(', '))}</div>
+    <div class="row"><button class="btn ghost small" data-act="sample">예시 사진 넣기</button><button class="link" data-act="blursample">흐린 사진 예시 보기</button></div>`;
 }
 const rrn = (a,b) => a ? `${a}-${(b||'').slice(0,1)}******` : '';
 const claimant = d => d.who==='self' ? {name:d.iName,r1:d.iR1,r2:d.iR2,phone:d.iPhone} : {name:d.cName,r1:d.cR1,r2:d.cR2,phone:d.cPhone};
@@ -359,13 +355,13 @@ function personBlock(k,title,desc){
   </section>`;
 }
 function vStep4(){
-  const d=S.draft, fam=d.who==='family', nfam=(d.docs.fam||[]).length;
+  const d=S.draft, fam=d.who==='family';
   return stepHead(4,'누구의 보험금인가요?','한 번 넣으면 고른 보험사 청구서 전부에 들어갑니다. 시제품에서는 저장하거나 보내지 않으니 아무 값이나 넣어 보셔도 됩니다.')+`
     <div class="chips"><button class="chip" data-act="who" data-arg="self" aria-pressed="${!fam}">내 보험금</button><button class="chip" data-act="who" data-arg="family" aria-pressed="${fam}">가족 보험금 (대신 청구)</button></div>
     ${fam?personBlock('i','피보험자','치료받은 사람, 보험에 든 사람')+`
       <div class="sec"><span class="sech">피보험자는 청구하는 분의</span><div class="chips">${['자녀','배우자','부모','기타'].map(r=>`<button class="chip" data-act="rel" data-arg="${r}" aria-pressed="${d.rel===r}">${r}</button>`).join('')}</div></div>
       <div class="note warn"><b>가족관계증명서가 필요할 수 있습니다</b>${d.rel==='자녀'?'미성년 자녀의 보험금을 부모가 청구하면':'가족 대신 청구하면'} 보험사에 따라 가족관계를 확인하는 서류를 요구합니다.
-        <button class="link" data-act="adddoc" data-arg="fam">가족관계증명서 첨부하기${nfam?` (${nfam}장 넣음)`:''}</button></div>
+        <button class="link" data-act="adddoc">가족관계증명서 사진 추가하기</button> <span class="t2">(올린 사진 ${photos(d).length}장)</span></div>
       `+personBlock('c','청구자','대신 청구하고 보험금을 받는 분')
       :personBlock('i','내 정보','청구자와 피보험자가 같으므로 한 번만 넣습니다')}
     <section class="card"><span class="t1">보험금 받을 계좌</span>
@@ -390,15 +386,15 @@ function formHtml(ins){
     <dt>병원</dt><dd>${esc(d.hospital)}</dd>
     <dt>진단·내용</dt><dd>${esc(d.diag||'서류 참조')}</dd>
     <dt>받을 계좌</dt><dd>${esc(d.bank)} ${esc(mask(d.account))} (예금주 ${esc(d.holder.trim()||cl.name)})</dd>
-    <dt>붙임 서류</dt><dd>${esc(docList(d.types).filter(x=>(d.docs[x.id]||[]).length).map(x=>`${x.name} ${d.docs[x.id].length}장`).join(', ')||'없음')}</dd>
+    <dt>붙임 서류</dt><dd>${photos(d).length?`사진 ${photos(d).length}장`:'없음'}</dd>
   </dl>${d.sign?`<img src="${d.sign}" alt="서명">`:''}</div>`;
 }
 function vStep5(){
   const d=S.draft, p=docProblems(d);
   return stepHead(5,'청구서를 확인하고 보내세요',`보험사 ${d.insurers.length}곳에 보낼 청구서를 각각 만들었습니다.`)+`
-    ${p.missing.length?`<div class="note warn"><b>빠진 필수 서류</b>${esc(p.missing.join(', '))}<br>이대로 보내면 보험사가 추가 서류를 요청할 수 있습니다. <button class="link" data-act="goto" data-arg="3">서류 추가하기</button></div>`:''}
-    ${p.blurry.length?`<div class="note bad"><b>흐리거나 작은 사진</b>${esc(p.blurry.join(', '))} <button class="link" data-act="goto" data-arg="3">다시 찍기</button></div>`:''}
-    ${!p.missing.length&&!p.blurry.length?'<div class="note"><b>서류 점검 통과</b>필수 서류가 모두 있고 사진도 또렷합니다.</div>':''}
+    ${p.missing.length?`<div class="note warn"><b>서류 사진이 없습니다</b>이대로 보내면 보험사가 서류를 요청합니다. <button class="link" data-act="goto" data-arg="3">서류 추가하기</button></div>`:''}
+    ${p.blurry.length?`<div class="note bad"><b>흐리거나 작은 사진 ${esc(p.blurry[0])}</b><button class="link" data-act="goto" data-arg="3">다시 찍기</button></div>`:''}
+    ${!p.missing.length&&!p.blurry.length?`<div class="note"><b>사진 점검 통과</b>올린 사진 ${photos(d).length}장이 모두 또렷합니다.</div>`:''}
     ${d.insurers.map(ins=>{ const sp=splitPlan(ins,d), am=amtCheck(ins,d); return `<section class="sec"><div class="row"><span class="grow t1">${esc(ins)}</span><span class="t2">접수 팩스번호: 연동 시 등록</span></div>
       <div class="note ${sp.parts.length>1?'warn':''}"><b>${sp.parts.length>1?`${sp.parts.length}번에 나눠 보냅니다`:'한 번에 보냅니다'}</b>청구서와 서류 모두 ${sp.pages}장, 이 보험사는 한 번에 ${sp.limit}장까지 받습니다(예시 한도).${sp.parts.length>1?` ${sp.parts.map((n,i)=>`${i+1}번째 ${n}장`).join(', ')}. 묶음마다 첫 장에 청구인 이름과 “${sp.parts.length}건 중 몇 번째”인지 적어 보냅니다.`:''}</div>
       ${am.known?`<span class="t2">팩스 접수 금액 한도: ${am.exempt?'실손의료비는 제한 없음':won(am.max)+' 이하'} (보험사 확인 전 참고 값)</span>`
@@ -451,8 +447,8 @@ function sheetHtml(){
   const s=S.sheet; if(!s) return '';
   let body='';
   if(s.kind==='docwarn') body=`<h2>서류를 한 번 더 확인해 주세요</h2>
-    ${s.missing.length?`<div class="note warn"><b>빠진 필수 서류</b>${esc(s.missing.join(', '))}</div>`:''}
-    ${s.blurry.length?`<div class="note bad"><b>흐리거나 작은 사진</b>${esc(s.blurry.join(', '))}</div>`:''}
+    ${s.missing.length?`<div class="note warn"><b>서류 사진이 한 장도 없습니다</b></div>`:''}
+    ${s.blurry.length?`<div class="note bad"><b>흐리거나 작은 사진이 ${esc(s.blurry[0])} 있습니다</b></div>`:''}
     <p class="t2">이대로 보내면 보험사가 서류를 다시 요청해 지급이 늦어질 수 있습니다.</p>
     <div class="acts"><button class="btn ghost" data-act="skipwarn">그대로 진행</button><button class="btn" data-act="closesheet">서류 보완하기</button></div>`;
   if(s.kind==='blur') body=`<h2>사진이 ${s.blur?'흐립니다':'너무 작습니다'}</h2><p class="t2">글자가 또렷하게 보이도록 밝은 곳에서 서류 전체가 화면에 들어오게 다시 찍어 주세요.</p>
@@ -532,7 +528,7 @@ function sampleDoc(title,blurry){
   }
   return cv.toDataURL('image/jpeg',.8);
 }
-function addDoc(id,file){ (S.draft.docs[id]=S.draft.docs[id]||[]).push(file); }
+function addDoc(file){ (S.draft.docs.all=S.draft.docs.all||[]).push(file); }
 
 /* ---------- 동작 ---------- */
 function validate(){
@@ -593,12 +589,11 @@ const ACT = {
     d[k+'Name']=p.name; d[k+'R1']=p.r1; d[k+'R2']=p.r2; d[k+'Phone']=p.phone;
     if(p.bank && (d.who==='self'||k==='c')){ d.bank=p.bank; d.account=p.account; d.holder=''; }
     return 'keep'; },
-  adddoc(a){ S.pendingDoc=a; $file.click(); return 'none'; },
-  retake(){ const s=S.sheet; S.draft.docs[s.id].splice(s.idx,1); S.sheet=null; S.pendingDoc=s.id; render(true); $file.click(); return 'none'; },
-  sample(a){ addDoc(a,{url:sampleDoc(DOCS[a].name,false),blur:false,low:false}); return 'keep'; },
-  blursample(){ const id=docList(S.draft.types)[0].id;
-    addDoc(id,{url:sampleDoc(DOCS[id].name,true),blur:true,low:false}); S.sheet={kind:'blur',blur:true,id,idx:S.draft.docs[id].length-1}; return 'keep'; },
-  rmdoc(a){ const [id,i]=a.split(':'); S.draft.docs[id].splice(+i,1); return 'keep'; },
+  adddoc(){ S.pendingDoc=true; $file.click(); return 'none'; },
+  retake(){ photos(S.draft).splice(S.sheet.idx,1); S.sheet=null; S.pendingDoc=true; render(true); $file.click(); return 'none'; },
+  sample(){ const n=docList(S.draft.types); addDoc({url:sampleDoc(n[photos(S.draft).length%n.length].name,false),blur:false,low:false}); return 'keep'; },
+  blursample(){ addDoc({url:sampleDoc(docList(S.draft.types)[0].name,true),blur:true,low:false}); S.sheet={kind:'blur',blur:true,idx:photos(S.draft).length-1}; return 'keep'; },
+  rmdoc(a){ photos(S.draft).splice(+a,1); return 'keep'; },
   clearsign(){ S.draft.sign=''; return 'keep'; },
   closesheet(){ S.sheet=null; return 'keep'; },
   bg(a,e){ if(e.target.classList.contains('sheetbg')) S.sheet=null; else return 'none'; return 'keep'; },
@@ -635,16 +630,15 @@ $app.addEventListener('input',e=>{
 });
 $file.addEventListener('change',async()=>{
   const files=[...$file.files]; $file.value=''; if(!files.length||!S.pendingDoc) return;
-  const id=S.pendingDoc; let bad=0, warnIdx=-1, warnBlur=false, anyWarn=false;
+  let bad=0, warnIdx=-1, warnBlur=false;
   for(const f of files){ // 장수 제한 없이 고른 사진을 모두 넣는다
     const url=URL.createObjectURL(f), a=await analyze(url);
     if(a.bad){ bad++; continue; }
-    addDoc(id,{url,blur:a.blur,low:a.low});
-    if(a.blur||a.low){ anyWarn=true; warnIdx=S.draft.docs[id].length-1; warnBlur=a.blur; }
+    addDoc({url,blur:a.blur,low:a.low});
+    if(a.blur||a.low){ warnIdx=photos(S.draft).length-1; warnBlur=a.blur; }
   }
-  const added=files.length-bad;
-  if(!added) S.sheet={kind:'msg',title:'사진을 열 수 없습니다',text:'사진 파일(JPG, PNG)을 골라 주세요.'};
-  else if(warnIdx>=0) S.sheet={kind:'blur',blur:warnBlur,id,idx:warnIdx};
+  if(bad===files.length) S.sheet={kind:'msg',title:'사진을 열 수 없습니다',text:'사진 파일(JPG, PNG)을 골라 주세요.'};
+  else if(warnIdx>=0) S.sheet={kind:'blur',blur:warnBlur,idx:warnIdx};
   S.pendingDoc=null; render(true);
 });
 
