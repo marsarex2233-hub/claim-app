@@ -231,6 +231,14 @@ function splitPlan(ins,d){
   for(let left=pages; left>0; left-=limit) parts.push(Math.min(limit,left));
   return {pages,limit,parts};
 }
+/* 팩스 접수 금액 한도: 인터넷 정리글에서 찾은 값이라 보험사 확인 전까지는 참고용. 없는 보험사는 아직 확인 전. */
+const AMT_LIMIT = {'삼성생명':{max:10000000,exceptSilson:true},'미래에셋생명':{max:5000000},'처브라이프생명':{max:3000000},'새마을금고공제':{max:3000000},'ABL생명':{max:1000000},'동양생명':{max:1000000}};
+function amtCheck(ins,d){
+  const L=AMT_LIMIT[ins], amt=Number(String(d.amount).replace(/\D/g,''))||0;
+  if(!L) return {known:false};
+  const exempt=L.exceptSilson && d.types.length>0 && d.types.every(t=>t==='실손의료비');
+  return {known:true,max:L.max,exempt,over:!exempt && amt>L.max,amt};
+}
 const needsHelp = it => it.stage===3 && it.result!=='지급완료';
 const IC = {
   home:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>',
@@ -282,7 +290,7 @@ function vMore(){
       <p class="t2">이름·연락처·계좌번호·서명·서류 사진은 저장하지 않고 어디로도 보내지 않습니다. 화면을 닫으면 사라집니다. 청구 내역(병원, 날짜, 보험사, 상태)만 이 휴대폰 브라우저에 남습니다.</p>
       <button class="btn ghost small" data-act="wipe">내역 지우고 예시로 되돌리기</button></section>
     <section class="card"><h2 class="t1">시제품에서 예시로 보여 주는 것</h2>
-      <p class="t2">영수증 자동 인식 결과, 발송 처리, 보험사별 팩스 장수 한도와 나눠 보내기, 심사 진행 상태, 손해사정사 상담 접수는 예시 자료입니다. 사진이 흐린지 살피는 기능은 실제로 동작합니다.</p></section>
+      <p class="t2">영수증 자동 인식 결과, 발송 처리, 보험사별 팩스 장수 한도와 나눠 보내기, 심사 진행 상태, 손해사정사 상담 접수는 예시 자료입니다. 사진이 흐린지 살피는 기능은 실제로 동작합니다. 팩스 접수 금액 한도는 인터넷에서 찾은 참고 값이며 보험사 확인이 필요합니다.</p></section>
     <section class="card"><h2 class="t1">다음 단계</h2>
       <p class="t2">인터넷 팩스 연동으로 실제 발송, 서버와 개인정보 암호화, 개인정보 처리방침, 앱스토어·플레이스토어 등록. 보험사 목록과 접수 팩스번호는 실제 연동 전에 다시 확인해야 합니다.</p></section>`;
 }
@@ -368,8 +376,11 @@ function vStep5(){
     ${p.missing.length?`<div class="note warn"><b>빠진 필수 서류</b>${esc(p.missing.join(', '))}<br>이대로 보내면 보험사가 추가 서류를 요청할 수 있습니다. <button class="link" data-act="goto" data-arg="3">서류 추가하기</button></div>`:''}
     ${p.blurry.length?`<div class="note bad"><b>흐리거나 작은 사진</b>${esc(p.blurry.join(', '))} <button class="link" data-act="goto" data-arg="3">다시 찍기</button></div>`:''}
     ${!p.missing.length&&!p.blurry.length?'<div class="note"><b>서류 점검 통과</b>필수 서류가 모두 있고 사진도 또렷합니다.</div>':''}
-    ${d.insurers.map(ins=>{ const sp=splitPlan(ins,d); return `<section class="sec"><div class="row"><span class="grow t1">${esc(ins)}</span><span class="t2">접수 팩스번호: 연동 시 등록</span></div>
+    ${d.insurers.map(ins=>{ const sp=splitPlan(ins,d), am=amtCheck(ins,d); return `<section class="sec"><div class="row"><span class="grow t1">${esc(ins)}</span><span class="t2">접수 팩스번호: 연동 시 등록</span></div>
       <div class="note ${sp.parts.length>1?'warn':''}"><b>${sp.parts.length>1?`${sp.parts.length}번에 나눠 보냅니다`:'한 번에 보냅니다'}</b>청구서와 서류 모두 ${sp.pages}장, 이 보험사는 한 번에 ${sp.limit}장까지 받습니다(예시 한도).${sp.parts.length>1?` ${sp.parts.map((n,i)=>`${i+1}번째 ${n}장`).join(', ')}. 묶음마다 첫 장에 청구인 이름과 “${sp.parts.length}건 중 몇 번째”인지 적어 보냅니다.`:''}</div>
+      ${am.over?`<div class="note bad"><b>팩스 접수 금액 한도를 넘습니다</b>넣은 금액 ${won(am.amt)}이 이 보험사의 팩스 접수 한도 ${won(am.max)}을 넘습니다. 이 보험사는 홈페이지·앱이나 우편, 방문으로 따로 접수해야 할 수 있습니다. (한도는 보험사 확인 전 참고 값)</div>`
+        :am.known?`<span class="t2">팩스 접수 금액 한도: ${am.exempt?'실손의료비는 제한 없음':won(am.max)+' 이하'} (보험사 확인 전 참고 값)</span>`
+        :`<span class="t2">팩스 접수 금액 한도: 아직 확인 전</span>`}
       ${formHtml(ins)}</section>`; }).join('')}
     <p class="t2">시제품이므로 실제로 보내지 않고 발송 과정을 견본으로 보여 줍니다.</p>`;
 }
@@ -428,6 +439,10 @@ function sheetHtml(){
     <div class="acts"><button class="btn ghost" data-act="skipwarn">그대로 진행</button><button class="btn" data-act="closesheet">서류 보완하기</button></div>`;
   if(s.kind==='blur') body=`<h2>사진이 ${s.blur?'흐립니다':'너무 작습니다'}</h2><p class="t2">글자가 또렷하게 보이도록 밝은 곳에서 서류 전체가 화면에 들어오게 다시 찍어 주세요.</p>
     <div class="acts"><button class="btn ghost" data-act="closesheet">그대로 쓰기</button><button class="btn" data-act="retake">다시 찍기</button></div>`;
+  if(s.kind==='amtwarn') body=`<h2>팩스로 접수하기 어려운 보험사가 있습니다</h2>
+    <div class="note bad"><b>금액 한도를 넘는 보험사</b>${esc(s.over.join(', '))}</div>
+    <p class="t2">넣은 금액이 이 보험사의 팩스 접수 한도를 넘습니다. 그대로 보내면 접수되지 않을 수 있으니, 이 보험사는 홈페이지·앱이나 우편으로 접수하는 것이 안전합니다.</p>
+    <div class="acts"><button class="btn ghost" data-act="sendanyway">그대로 보내기</button><button class="btn" data-act="goto" data-arg="1">보험사 다시 고르기</button></div>`;
   if(s.kind==='msg') body=`<h2>${esc(s.title)}</h2><p class="t2">${esc(s.text)}</p><div class="acts"><button class="btn" data-act="closesheet">확인</button></div>`;
   if(s.kind==='quit') body=`<h2>청구 작성을 그만둘까요?</h2><p class="t2">지금까지 적은 내용과 사진이 사라집니다.</p>
     <div class="acts"><button class="btn ghost" data-act="quit">그만두기</button><button class="btn" data-act="closesheet">계속 작성</button></div>`;
@@ -547,7 +562,7 @@ const ACT = {
   },
   askquit(){ S.sheet={kind:'quit'}; },
   quit(){ S.sheet=null; S.view='tab'; S.tab='home'; S.draft=newDraft(); },
-  goto(a){ S.step=+a; },
+  goto(a){ S.step=+a; S.sheet=null; },
   cat(a){ S.cat=a; return 'keep'; },
   ins(a){ const l=S.draft.insurers, i=l.indexOf(a); i<0?l.push(a):l.splice(i,1); return 'keep'; },
   type(a){ const l=S.draft.types, i=l.indexOf(a); i<0?l.push(a):l.splice(i,1); return 'keep'; },
@@ -563,11 +578,12 @@ const ACT = {
   applyocr(){ const s=S.sheet, d=S.draft; d.hospital=s.hospital; d.date=s.date; d.amount=String(s.amount); if(!d.types.includes('실손의료비')) d.types.push('실손의료비'); S.sheet=null; return 'keep'; },
   closesheet(){ S.sheet=null; return 'keep'; },
   bg(a,e){ if(e.target.classList.contains('sheetbg')) S.sheet=null; else return 'none'; return 'keep'; },
+  sendanyway(){ S.sheet=null; startSend(); return 'none'; },
   skipwarn(){ S.sheet=null; S.step=4; },
   next(){
     S.err=validate(); if(S.err) return;
     if(S.step===3){ const p=docProblems(S.draft); if(p.missing.length||p.blurry.length){ S.sheet={kind:'docwarn',...p}; return 'keep'; } }
-    if(S.step===5){ startSend(); return 'none'; }
+    if(S.step===5){ const over=S.draft.insurers.filter(i=>amtCheck(i,S.draft).over); if(over.length){ S.sheet={kind:'amtwarn',over}; return 'keep'; } startSend(); return 'none'; }
     S.step++;
   },
   detail(a){ S.detailId=a; S.view='detail'; },
