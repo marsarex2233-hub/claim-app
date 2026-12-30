@@ -66,11 +66,6 @@ main{flex:1;min-height:0;overflow-y:auto;padding:16px;display:flex;flex-directio
 :root[data-theme="dark"] .hero .btn{color:var(--ink)}
 .sec{display:flex;flex-direction:column;gap:10px}
 .sec>h2,.sech{font-size:15px;font-weight:700;color:var(--muted)}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-.stat{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px}
-.stat b{display:block;font-size:24px;font-variant-numeric:tabular-nums;line-height:1.2}
-.stat span{font-size:13px;color:var(--muted)}
-.stat.alert b{color:var(--bad)}
 .row{display:flex;align-items:center;gap:12px;width:100%}
 .row .grow{flex:1;min-width:0}
 .row>input{flex:1;min-width:0}
@@ -128,13 +123,6 @@ input:focus,select:focus,textarea:focus{border-color:var(--brand);outline:none}
 .form dt{color:#666}
 .form dd{margin:0;overflow-wrap:anywhere}
 .form img{height:44px;align-self:flex-end}
-.tl{display:flex;align-items:flex-start}
-.tl div{flex:1;text-align:center;font-size:12px;color:var(--muted);position:relative;padding-top:20px}
-.tl div::before{content:"";position:absolute;top:2px;left:50%;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:var(--line);z-index:1}
-.tl div::after{content:"";position:absolute;top:7px;left:-50%;width:100%;height:2px;background:var(--line)}
-.tl div:first-child::after{display:none}
-.tl div.on{color:var(--ink);font-weight:600}
-.tl div.on::before,.tl div.on::after{background:var(--brand)}
 .prog{height:8px;border-radius:9px;background:var(--line);overflow:hidden}
 .prog i{display:block;height:100%;background:var(--brand);transition:width .5s}
 .sheetbg{position:absolute;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;z-index:10}
@@ -163,7 +151,6 @@ const INSURERS = {
   '공제·기타': ['우체국보험','새마을금고공제','신협공제','수협공제']
 };
 const USUAL_DOCS = ['진료비 영수증','진료비 세부내역서','진단서','처방전']; // 예시 사진 이름과 안내에 쓴다
-const STAGES = ['발송','접수 확인','심사','결과'];
 const BANKS = ['국민','신한','우리','하나','농협','기업','카카오뱅크','토스뱅크','케이뱅크','새마을금고','우체국','SC제일','부산','대구(iM)','경남','광주','전북','수협','신협'];
 
 /* ---------- 상태 ---------- */
@@ -171,12 +158,9 @@ const today = () => { const d=new Date(); d.setMinutes(d.getMinutes()-d.getTimez
 const daysAgo = n => { const d=new Date(Date.now()-n*864e5); d.setMinutes(d.getMinutes()-d.getTimezoneOffset()); return d.toISOString().slice(0,10); };
 const newDraft = () => ({insurers:[],docs:{},who:'self',rel:'자녀',iName:'',iR1:'',iR2:'',iPhone:'',cName:'',cR1:'',cR2:'',cPhone:'',bank:'',account:'',holder:'',save:true,sign:'',agree:false});
 const seed = () => [
-  {id:'ex3',sample:true,created:daysAgo(9),date:daysAgo(12),hospital:'한빛내과의원',diag:'갑상선 결절',types:['진단비'],amount:3000000,
-   items:[{ins:'메리츠화재',stage:3,result:'부지급',paid:0,reason:'가입 전 진료 이력을 알리지 않았다는 이유(알릴 의무 위반)로 지급을 거절했습니다.'}]},
-  {id:'ex2',sample:true,created:daysAgo(16),date:daysAgo(20),hospital:'새봄정형외과병원',diag:'무릎 반월상 연골 파열',types:['수술비','입원일당'],amount:1200000,
-   items:[{ins:'현대해상',stage:3,result:'삭감지급',paid:700000,reason:'수술 종류를 낮은 등급으로 분류해 청구액보다 50만 원 적게 지급했습니다.'},{ins:'교보생명',stage:2}]},
-  {id:'ex1',sample:true,created:daysAgo(30),date:daysAgo(33),hospital:'푸른숲이비인후과의원',diag:'급성 부비동염',types:['실손의료비'],amount:48400,
-   items:[{ins:'삼성화재',stage:3,result:'지급완료',paid:38400}]}
+  {id:'ex3',sample:true,created:daysAgo(9),photos:6,items:[{ins:'메리츠화재',pages:7,parts:1}]},
+  {id:'ex2',sample:true,created:daysAgo(16),photos:13,items:[{ins:'현대해상',pages:14,parts:1},{ins:'교보생명',pages:14,parts:1}]},
+  {id:'ex1',sample:true,created:daysAgo(30),photos:3,items:[{ins:'삼성화재',pages:4,parts:1}]}
 ];
 const KEY='dadam-claims-v1';
 function loadClaims(){ try{ const v=JSON.parse(localStorage.getItem(KEY)); if(Array.isArray(v)) return v; }catch(e){} return seed(); }
@@ -197,10 +181,6 @@ function docProblems(d){ // 사진을 한곳에 모아 올리므로 종류별 �
   const bad=photos(d).filter(f=>f.blur||f.low).length;
   return {missing:photos(d).length?[]:['서류 사진이 한 장도 없습니다'], blurry:bad?[`${bad}장`]:[]};
 }
-function itemStatus(it){
-  if(it.stage<3) return {t:['발송함','접수 확인','심사 중'][it.stage],c:''};
-  return {t:it.result,c:it.result==='지급완료'?'ok':it.result==='삭감지급'?'warn':'bad'};
-}
 /* 나눠 보내기: 보험사별 한 번에 받는 장수 한도 (시제품용 예시 값, 실제 연동 전 보험사별 확인 필요) */
 const faxLimit = ins => [10,15,20][allIns.indexOf(ins)%3];
 function splitPlan(ins,d){
@@ -215,7 +195,6 @@ function amtCheck(ins,d){
   if(!L) return {known:false};
   return {known:true,max:L.max,silsonFree:!!L.exceptSilson};
 }
-const needsHelp = it => it.stage===3 && it.result!=='지급완료';
 const IC = {
   home:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>',
   list:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="5" y="3.5" width="14" height="17" rx="2"/><path d="M9 9h6M9 13h6M9 17h3"/></svg>',
@@ -228,47 +207,33 @@ const IC = {
 /* ---------- 화면 ---------- */
 const claimTitle = c => c.hospital || `보험금 청구${c.photos?` · 사진 ${c.photos}장`:''}`;
 function claimRow(c){
-  const sts=c.items.map(itemStatus);
-  const worst=sts.find(s=>s.c==='bad')||sts.find(s=>s.c==='warn')||sts.find(s=>s.c==='')||sts[0];
   return `<button class="card" data-act="detail" data-arg="${esc(c.id)}">
-    <span class="row"><span class="grow"><span class="t1">${esc(claimTitle(c))}</span>${c.sample?' <span class="pill ex">예시</span>':''}</span><span class="pill ${worst.c}">${esc(worst.t)}</span></span>
-    <span class="t2">${c.types?esc(c.types.join(' · '))+' · '+esc(dstr(c.date)):'접수 '+esc(dstr(c.created))}</span>
+    <span class="row"><span class="grow"><span class="t1">${esc(claimTitle(c))}</span>${c.sample?' <span class="pill ex">예시</span>':''}</span><span class="pill ok">발송 완료</span></span>
+    <span class="t2">접수 ${esc(dstr(c.created))}</span>
     <span class="t2">${esc(c.items.map(i=>i.ins).join(', '))}</span>
   </button>`;
 }
 function vHome(){
-  const items=S.claims.flatMap(c=>c.items.map(i=>({c,i})));
-  const ing=items.filter(x=>x.i.stage<3).length, okc=items.filter(x=>x.i.result==='지급완료'&&x.i.stage===3).length;
-  const help=items.filter(x=>needsHelp(x.i));
   return `<section class="card hero">
       <h2>보험사 여러 곳,<br>서류는 한 번만</h2>
       <p>가입한 보험사를 모두 고르고 서류를 한 번 찍으면 보험사마다 청구서를 따로 만들어 드립니다.</p>
       <button class="btn" data-act="start">새 청구 시작하기</button>
     </section>
-    <section class="stats">
-      <div class="stat"><b class="num">${ing}</b><span>진행 중</span></div>
-      <div class="stat"><b class="num">${okc}</b><span>지급 완료</span></div>
-      <div class="stat ${help.length?'alert':''}"><b class="num">${help.length}</b><span>확인 필요</span></div>
-    </section>
-    ${help.length?`<section class="sec"><h2>확인이 필요한 청구</h2><div class="list">${help.map(x=>`
-      <button class="card" data-act="detail" data-arg="${esc(x.c.id)}">
-        <span class="row"><span class="grow t1">${esc(x.i.ins)}</span><span class="pill ${itemStatus(x.i).c}">${esc(x.i.result)}</span></span>
-        <span class="t2">${esc(claimTitle(x.c))}${x.c.amount?` · 청구 ${won(x.c.amount)}`:''} → 지급 ${won(x.i.paid)}</span>
-        <span class="link">손해사정사 상담 알아보기</span>
-      </button>`).join('')}</div></section>`:''}
-    <section class="sec"><h2>최근 청구</h2><div class="list">${S.claims.slice(0,3).map(claimRow).join('')||'<p class="empty">아직 청구한 내역이 없습니다.</p>'}</div></section>`;
+    <section class="sec"><h2>최근 청구</h2><div class="list">${S.claims.slice(0,3).map(claimRow).join('')||'<p class="empty">아직 청구한 내역이 없습니다.</p>'}</div></section>
+    <section class="card"><span class="t1">보험금이 적게 나왔거나 거절됐나요?</span>
+      <span class="t2">심사 결과는 보험사가 고객님께 직접 알려 드립니다. 결과가 납득되지 않으면 청구 상세에서 손해사정사 상담을 요청하세요.</span></section>`;
 }
 function vHistory(){
   return `<div class="list">${S.claims.map(claimRow).join('')||'<p class="empty">아직 청구한 내역이 없습니다.<br>홈에서 새 청구를 시작해 보세요.</p>'}</div>`;
 }
 function vMore(){
   return `<section class="card"><h2 class="t1">이 화면은 시제품입니다</h2>
-      <p class="t2">청구 흐름을 처음부터 끝까지 눌러보기 위한 견본입니다. 보험사로 실제 발송은 하지 않으며, 발송과 진행 상태는 모의로 보여 줍니다.</p></section>
+      <p class="t2">청구 흐름을 처음부터 끝까지 눌러보기 위한 견본입니다. 보험사로 실제 발송은 하지 않으며, 발송은 모의로 보여 줍니다.</p></section>
     <section class="card"><h2 class="t1">개인정보</h2>
       <p class="t2">이름·주민등록번호·연락처·계좌번호·서명·서류 사진은 저장하지 않고 어디로도 보내지 않습니다. 화면을 닫으면 사라집니다. 청구 내역(병원, 날짜, 보험사, 상태)만 이 휴대폰 브라우저에 남습니다.</p>
       <button class="btn ghost small" data-act="wipe">내역 지우고 예시로 되돌리기</button></section>
     <section class="card"><h2 class="t1">시제품에서 예시로 보여 주는 것</h2>
-      <p class="t2">발송 처리, 사람·계좌 저장, 보험사별 팩스 장수 한도와 나눠 보내기, 심사 진행 상태, 손해사정사 상담 접수는 예시 자료입니다. 사진이 흐린지 살피는 기능은 실제로 동작합니다. 팩스 접수 금액 한도는 인터넷에서 찾은 참고 값이며 보험사 확인이 필요합니다.</p></section>
+      <p class="t2">발송 처리, 사람·계좌 저장, 보험사별 팩스 장수 한도와 나눠 보내기, 손해사정사 상담 접수는 예시 자료입니다. 사진이 흐린지 살피는 기능은 실제로 동작합니다. 팩스 접수 금액 한도는 인터넷에서 찾은 참고 값이며 보험사 확인이 필요합니다.</p></section>
     <section class="card"><h2 class="t1">다음 단계</h2>
       <p class="t2">인터넷 팩스 연동으로 실제 발송, 서버와 개인정보 암호화, 개인정보 처리방침, 앱스토어·플레이스토어 등록. 보험사 목록과 접수 팩스번호는 실제 연동 전에 다시 확인해야 합니다.</p></section>`;
 }
@@ -370,32 +335,28 @@ function vSending(){
 function vDone(){
   const c=S.claims.find(x=>x.id===S.detailId);
   return `<section class="card done">${IC.ok}<h2>보험사 ${c.items.length}곳에 접수를 마쳤습니다</h2>
-      <p class="t2">시제품이라 실제 발송은 하지 않았습니다. 진행 상태는 청구 내역에서 볼 수 있습니다.</p></section>
+      <p class="t2">시제품이라 실제 발송은 하지 않았습니다. 보낸 내역은 청구 내역에서 볼 수 있습니다.</p></section>
     <section class="card"><dl class="kv"><dt>보험사</dt><dd>${esc(c.items.map(i=>i.ins).join(', '))}</dd><dt>서류</dt><dd>사진 ${c.photos}장</dd></dl></section>`;
 }
 function vDetail(){
   const c=S.claims.find(x=>x.id===S.detailId);
   return `<section class="card"><div class="row"><span class="grow t1">${esc(claimTitle(c))}</span>${c.sample?'<span class="pill ex">예시</span>':''}</div>
-      <dl class="kv">${c.types?`<dt>진료일</dt><dd>${esc(dstr(c.date))}</dd><dt>내용</dt><dd>${esc(c.diag||'-')}</dd><dt>청구 종류</dt><dd>${esc(c.types.join(', '))}</dd>`:''}
-      ${c.amount?`<dt>청구 금액</dt><dd class="num">${won(c.amount)}</dd>`:''}<dt>접수일</dt><dd>${esc(dstr(c.created))}</dd></dl></section>
-    ${c.items.map((it,i)=>{ const st=itemStatus(it); return `<section class="card">
-      <div class="row"><span class="grow t1">${esc(it.ins)}</span><span class="pill ${st.c}">${esc(st.t)}</span></div>
+      <dl class="kv"><dt>접수일</dt><dd>${esc(dstr(c.created))}</dd><dt>보험사</dt><dd>${c.items.length}곳</dd></dl></section>
+    ${c.items.map((it,i)=>`<section class="card">
+      <div class="row"><span class="grow t1">${esc(it.ins)}</span><span class="pill ok">발송 완료</span></div>
       ${it.pages?`<span class="t2">서류 ${it.pages}장${it.parts>1?` · ${it.parts}번에 나눠 발송`:' · 한 번에 발송'}</span>`:''}
-      <div class="tl">${STAGES.map((s,k)=>`<div class="${k<=it.stage?'on':''}">${s}</div>`).join('')}</div>
-      ${it.stage===3?`<dl class="kv"><dt>지급 금액</dt><dd class="num">${won(it.paid)}</dd></dl>`:''}
-      ${needsHelp(it)?`<div class="note ${st.c}"><b>${it.result==='부지급'?'보험금을 받지 못했습니다':'청구한 금액보다 적게 받았습니다'}</b>${esc(it.reason)}</div>
-        ${it.consult?'<div class="note"><b>상담 요청을 남겼습니다</b>손해사정사가 고른 시간에 연락드립니다. (시제품 예시)</div>'
-          :`<button class="btn small accent" data-act="consult" data-arg="${i}">손해사정사에게 상담 요청하기</button>`}`:''}
-      ${it.stage<3?`<button class="btn ghost small" data-act="advance" data-arg="${i}">다음 진행 단계 보기 (시연)</button>`:''}
-    </section>`; }).join('')}`;
+      ${it.consult?'<div class="note"><b>상담 요청을 남겼습니다</b>손해사정사가 고른 시간에 연락드립니다. (시제품 예시)</div>'
+        :`<button class="link" style="align-self:flex-start" data-act="consult" data-arg="${i}">보험금이 적게 나왔거나 거절됐나요? 손해사정사 상담 요청</button>`}
+    </section>`).join('')}
+    <p class="t2">접수 확인과 심사 결과는 보험사가 고객님께 문자나 전화로 직접 알려 드립니다. 이 앱에서는 발송 여부만 확인할 수 있습니다.</p>`;
 }
 function vConsult(){
-  const {c,it}=consultCtx(), x=S.consult;
+  const {it}=consultCtx(), x=S.consult;
   return `<div class="stephead"><h2>손해사정사 상담 요청</h2><p>보험사 결정이 맞는지 손해사정사가 서류를 살펴보고 다시 청구할 방법을 안내합니다.</p></div>
-    <section class="card"><dl class="kv"><dt>보험사</dt><dd>${esc(it.ins)}</dd><dt>결과</dt><dd>${esc(it.result)}</dd>
-      ${c.amount?`<dt>청구 → 지급</dt><dd class="num">${won(c.amount)} → ${won(it.paid)}</dd>`:`<dt>지급 금액</dt><dd class="num">${won(it.paid)}</dd>`}<dt>보험사 사유</dt><dd>${esc(it.reason)}</dd></dl></section>
+    <section class="card"><dl class="kv"><dt>보험사</dt><dd>${esc(it.ins)}</dd></dl></section>
+    <div class="sec"><span class="sech">보험사에서 받은 결과</span><div class="chips">${['적게 받았어요','못 받았어요','아직 연락이 없어요'].map(r=>`<button class="chip" data-act="cres" data-arg="${r}" aria-pressed="${x.res===r}">${r}</button>`).join('')}</div></div>
     <label class="f">연락받기 편한 시간<select id="c-time" data-c="time">${['평일 오전 (9시~12시)','평일 오후 (1시~6시)','평일 저녁 (6시~8시)','주말'].map(t=>`<option ${x.time===t?'selected':''}>${t}</option>`).join('')}</select></label>
-    <label class="f">궁금한 점 <small>선택</small><textarea id="c-text" data-c="text" placeholder="예: 수술 등급이 왜 낮게 적용됐는지 알고 싶습니다.">${esc(x.text)}</textarea></label>
+    <label class="f">보험사가 알려 준 사유나 궁금한 점 <small>선택</small><textarea id="c-text" data-c="text" placeholder="예: 수술 등급이 낮게 적용됐다고 합니다.">${esc(x.text)}</textarea></label>
     <label class="check"><input type="checkbox" id="c-share" data-c="share" ${x.share?'checked':''}><span>이 청구에 낸 서류를 손해사정사가 볼 수 있게 함께 전달합니다.</span></label>
     <p class="t2">시제품이므로 상담 요청은 실제로 전달되지 않습니다.</p>`;
 }
@@ -432,7 +393,7 @@ function render(keepScroll){
     foot = `<div class="foot"><button class="btn" data-act="next">${S.step===4?`${S.draft.insurers.length}곳에 한 번에 보내기`:S.step===1&&S.draft.insurers.length?`${S.draft.insurers.length}곳 선택, 다음`:'다음'}</button></div>`;
   } else if(S.view==='sending'){ top=`<h1>발송</h1>`; main=vSending(); }
   else if(S.view==='done'){ top=`<h1>접수 완료</h1>`; main=vDone();
-    foot=`<div class="foot"><button class="btn ghost" data-act="tab" data-arg="home">홈으로</button><button class="btn" data-act="detail" data-arg="${esc(S.detailId)}">진행 상태 보기</button></div>`; }
+    foot=`<div class="foot"><button class="btn ghost" data-act="tab" data-arg="home">홈으로</button><button class="btn" data-act="detail" data-arg="${esc(S.detailId)}">보낸 내역 보기</button></div>`; }
   else if(S.view==='detail'){ top=backBtn+`<h1>청구 상세</h1>`; main=vDetail(); }
   else if(S.view==='consult'){ top=backBtn+`<h1>상담 요청</h1>`; main=vConsult(); foot=`<div class="foot"><button class="btn" data-act="sendconsult">상담 요청 남기기</button></div>`; }
   $app.innerHTML=`<header class="top">${top}</header><main>${main}</main>${foot}${sheetHtml()}`;
@@ -513,7 +474,7 @@ function startSend(){
   const tick=()=>{ S.sending.done++; render();
     if(S.sending.done<S.sending.list.length) setTimeout(tick,600);
     else setTimeout(()=>{
-      const c={id:'c'+Date.now(),created:today(),photos:photos(d).length,items:d.insurers.map(ins=>({ins,stage:0,pages:plans[ins].pages,parts:plans[ins].parts.length}))};
+      const c={id:'c'+Date.now(),created:today(),photos:photos(d).length,items:d.insurers.map(ins=>({ins,pages:plans[ins].pages,parts:plans[ins].parts.length}))};
       if(d.save){ const keep=(n,r1,r2,phone,acct)=>{ if(S.people.some(p=>p.name===n&&p.r1===r1)) return; S.people.push({name:n,r1,r2,phone,...(acct?{bank:d.bank,account:d.account}:{})}); };
         keep(d.iName.trim(),d.iR1,d.iR2,d.iPhone,d.who==='self'); if(d.who==='family') keep(d.cName.trim(),d.cR1,d.cR2,d.cPhone,true); }
       S.claims.unshift(c); saveClaims(); S.detailId=c.id; S.draft=newDraft(); S.step=1; S.sending=null; S.view='done'; render();
@@ -556,13 +517,8 @@ const ACT = {
     S.step++;
   },
   detail(a){ S.detailId=a; S.view='detail'; },
-  advance(a){ const c=S.claims.find(x=>x.id===S.detailId), it=c.items[+a]; it.stage++;
-    if(it.stage===3){ const k=(+a)%3, amt=c.amount||300000;
-      if(k===0){ it.result='지급완료'; it.paid=Math.max(0,amt-10000); }
-      else if(k===1){ it.result='삭감지급'; it.paid=Math.round(amt*.6); it.reason='일부 항목을 보상하지 않는 치료로 보고 청구액의 60%만 지급했습니다. (시연용 예시)'; }
-      else { it.result='부지급'; it.paid=0; it.reason='약관에서 보상하지 않는 항목이라는 이유로 지급을 거절했습니다. (시연용 예시)'; } }
-    saveClaims(); return 'keep'; },
-  consult(a){ S.consult={idx:+a,time:'평일 오후 (1시~6시)',text:'',share:true}; S.view='consult'; },
+  cres(a){ S.consult.res=a; return 'keep'; },
+  consult(a){ S.consult={idx:+a,res:'적게 받았어요',time:'평일 오후 (1시~6시)',text:'',share:true}; S.view='consult'; },
   sendconsult(){ consultCtx().it.consult=true; saveClaims(); S.view='detail'; S.consult=null;
     S.sheet={kind:'msg',title:'상담 요청을 남겼습니다',text:'시제품이므로 실제로 전달되지는 않았습니다. 실제 앱에서는 손해사정사가 고른 시간에 연락드립니다.'}; },
   wipe(){ try{ localStorage.removeItem(KEY); }catch(e){} S.claims=seed(); S.sheet={kind:'msg',title:'예시 내역으로 되돌렸습니다',text:'이 휴대폰에 남아 있던 청구 내역을 지웠습니다.'}; }
